@@ -103,7 +103,7 @@ static void handle_request(const int new_fd) {
     }
     message* data = parse_http_request(raw_message);
 
-    request_header* header = (request_header*)data->header;
+    const request_header* header = (request_header*)data->header;
     printf("method: %s\n", (char*)header->method);
     printf("target: %s\n", (char*)header->target);
     printf("version: %s\n", (char*)header->version);
@@ -120,5 +120,16 @@ static void handle_request(const int new_fd) {
         printf("body: %s\n", (char*)data->body);
     }
 
-    free_message(data, REQUEST);
+    message* response = create_message(RESPONSE);
+    response_header* res_header = response->header;
+    memcpy(res_header->version, (uint8_t*)"HTTP/1.1", 8);
+    res_header->status = 200;
+    memcpy(res_header->reason, (uint8_t*)"OK", 2);
+
+    const char* raw_response = create_raw_http_response(response);
+
+    send(new_fd, raw_response, strlen(raw_response), 0);
+
+    free_message(data);
+    free_message(response);
 }

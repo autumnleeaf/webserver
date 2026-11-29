@@ -14,14 +14,14 @@ message* parse_http_request(const char* raw_data) {
 
     int index = parse_header(data->header, raw_data);
     if (index <= 0) {
-        free_message(data, REQUEST);
+        free_message(data);
         fprintf(stderr, "Bad request.\n");
         exit(1);
     }
 
     index += parse_fields(data->fields, raw_data + index);
     if (index <= 0) {
-        free_message(data, REQUEST);
+        free_message(data);
         fprintf(stderr, "Bad request.\n");
         exit(1);
     }
@@ -153,4 +153,20 @@ static size_t decode_body(uint8_t* body, const transfer_encoding* encodings, siz
         }
     }
     return 0;
+}
+
+char* create_raw_http_response(message* data) {
+    response_header* header = data->header;
+    char* raw_data = (char*)calloc(BUFFER, sizeof(char));
+    snprintf(raw_data, BUFFER, "%s %d %s\r\n", (char*)header->version, header->status, (char*)header->reason);
+    ht_iterator iterator = ht_iterator_init(data->fields);
+    while (ht_iterator_next(&iterator)) {
+        snprintf(raw_data, BUFFER, "%s: %s\r\n", iterator.key, (char *)iterator.value);
+    }
+    if (data->body_length > 0 && data->body != NULL) {
+        snprintf(raw_data, BUFFER, "\r\n");
+        snprintf(raw_data, BUFFER, "%s", (char*)data->body);
+    }
+
+    return raw_data;
 }

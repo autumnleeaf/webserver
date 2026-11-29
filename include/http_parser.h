@@ -33,4 +33,6 @@ static size_t chunk_body(uint8_t* body, const char* raw_data);
 
 static void read_chunk_size(size_t* chunk_size);
 
+char* create_raw_http_response(message* data);
+
 #endif
