@@ -5,11 +5,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-message* create_message(message_type type) {
+message* create_message(const message_type type) {
     message* retval = malloc(sizeof(message));
     if (retval == NULL) return nullptr;
 
-    switch(type) {
+    retval->type = type;
+
+    switch(retval->type) {
         case REQUEST:
             retval->header = create_request_header();
             break;
@@ -102,21 +104,21 @@ response_header* create_response_header() {
     return retval;
 }
 
-void free_message(message* msg, message_type type) {
-    switch (type) {
+void free_message(message* data) {
+    switch (data->type) {
         case REQUEST:
-            free_request_header(msg->header);
+            free_request_header(data->header);
             break;
         case RESPONSE:
-            free_response_header(msg->header);
+            free_response_header(data->header);
             break;
         default:
             fprintf(stderr, "Unknown message type.\n");
             break;
     }
-    free_hashtable(msg->fields);
-    if (msg->body != NULL) free(msg->body);
-    free(msg);
+    free_hashtable(data->fields);
+    if (data->body != NULL) free(data->body);
+    free(data);
 }
 
 void free_request_header(request_header* header) {

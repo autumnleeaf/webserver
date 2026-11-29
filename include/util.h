@@ -30,6 +30,7 @@ typedef struct {
 
 typedef struct {
     void* header;
+    message_type type;
     hashtable* fields;
     uint8_t* body;
     size_t body_length;
@@ -41,7 +42,7 @@ request_header* create_request_header();
 
 response_header* create_response_header();
 
-void free_message(message* msg, message_type type);
+void free_message(message* data);
 
 void free_request_header(request_header* header);
 
