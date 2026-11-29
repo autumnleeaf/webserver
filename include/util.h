@@ -5,6 +5,11 @@
 #include "hashtable.h"
 
 typedef enum {
+    REQUEST,
+    RESPONSE
+} message_type;
+
+typedef enum {
     ORIGIN_FORM,
     ABSOLUTE_FORM,
     AUTHORITY_FORM,
@@ -13,26 +18,35 @@ typedef enum {
 
 typedef struct {
     uint8_t* method;
-    request_target_type target_type;
     uint8_t* target;
     uint8_t* version;
-    hashtable* fields;
-    uint8_t* body;
-    size_t body_length;
-} request;
+} request_header;
 
 typedef struct {
     uint8_t* version;
     uint16_t status;
     uint8_t* reason;
-} response;
+} response_header;
 
-request* create_request();
+typedef struct {
+    void* header;
+    message_type type;
+    hashtable* fields;
+    uint8_t* body;
+    size_t body_length;
+} message;
 
-response* create_response();
+message* create_message(message_type type);
 
-void free_request(request* req);
+request_header* create_request_header();
 
-void free_response(response* response);
+response_header* create_response_header();
+
+void free_message(message* data);
+
+void free_request_header(request_header* header);
+
+void free_response_header(response_header* header);
+
 
 #endif //WEBSERVER_UTIL_H

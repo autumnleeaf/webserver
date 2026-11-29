@@ -89,33 +89,23 @@ static void wait_for_requests(const int sockfd) {
             continue;
         }
 
-        char message[BUFFER];
-        const ssize_t bytes_read = recv(new_fd, &message, sizeof(message), 0);
-        if (bytes_read == -1) {
-            fprintf(stderr, "Receive Error: %s\n", strerror(errno));
-            exit(1);
-        }
-        handle_request(message);
+        handle_request(new_fd);
         close(new_fd);
     }
 }
 
-static void handle_request(const char* message) {
-    request* req = parse_http_request(message);
-
-    printf("method: %s\n", (char*)req->method);
-    printf("target: %s\n", (char*)req->target);
-    printf("version: %s\n", (char*)req->version);
-
-    ht_iterator iterator = ht_iterator_init(req->fields);
-    while (ht_iterator_next(&iterator)) {
-        printf("key: %s, value: %s\n", iterator.key, (char *)iterator.value);
+static void handle_request(const int new_fd) {
+    char raw_message[BUFFER];
+    const ssize_t bytes_read = recv(new_fd, &raw_message, sizeof(raw_message), 0);
+    if (bytes_read == -1) {
+        fprintf(stderr, "Receive Error: %s\n", strerror(errno));
+        exit(1);
     }
+    message* response = parse_http_request(raw_message);
+    
+    const char* raw_response = create_raw_http_response(response);
 
-    if (req->body_length > 0) {
-        printf("body length: %d\n", (int)req->body_length);
-        printf("body: %s\n", (char*)req->body);
-    }
+    send(new_fd, raw_response, strlen(raw_response), 0);
 
-    free_request(req);
+    free_message(response);
 }

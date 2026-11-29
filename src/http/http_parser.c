@@ -5,47 +5,63 @@
 #include <stdlib.h>
 #include <string.h>
 
-request* parse_http_request(const char* raw_data) {
-    request* req = create_request();
-    if (req == NULL) {
-        printf("Request failed to initialize.\n");
+message* parse_http_request(const char* raw_data) {
+    message* data = create_message(REQUEST);
+    message* response = create_message(RESPONSE);
+    response_header* header = response->header;
+    if (data == NULL) {
+        fprintf(stderr, "Request failed to initialize.\n");
         exit(1);
     }
 
-    int index = parse_start_line(req->method, req->target, req->version, raw_data);
+    int index = parse_header(data->header, raw_data);
     if (index <= 0) {
-        free_request(req);
-        printf("Bad request.\n");
-        exit(1);
+        free_message(data);
+        fprintf(stderr, "Bad request.\n");
     }
 
-    index = parse_fields(req->fields, raw_data + index);
+    index += parse_fields(data->fields, raw_data + index);
     if (index <= 0) {
-        free_request(req);
-        printf("Bad request.\n");
-        exit(1);
+        free_message(data);
+        fprintf(stderr, "Bad request.\n");
     }
 
-    req->body_length = parse_message_body(req->body, req->fields, raw_data + index);
-    return req;
+    memcpy(header->version, "HTTP/1.1", 8);
+    header->status = parse_message_body(data, raw_data + index);
+    switch (header->status) {
+        case 200:
+            memcpy(header->reason, (uint8_t*)"OK", 2);
+            break;
+        case 204:
+            memcpy(header->reason, (uint8_t*)"No Content", 10);
+            break;
+        case 400:
+            memcpy(header->reason, (uint8_t*)"Bad Request", 13);
+            break;
+        default:
+            fprintf(stderr, "Invalid response type: %d\n", header->status);
+    }
+
+    free_message(data);
+    return response;
 }
 
-static int parse_start_line(uint8_t* method, uint8_t* target, uint8_t* version, const char* raw_data) {
+static int parse_header(const request_header* header, const char* raw_data) {
     size_t index = 0;
     size_t start_index = index;
     while (raw_data[index] != (uint8_t)' ') (index)++;
     if (index - start_index > MAX_SIZE_METHOD) return -1;
-    memcpy(method, raw_data + start_index, index - start_index);
+    memcpy(header->method, raw_data + start_index, index - start_index);
     (index)++;
     start_index = index;
     while (raw_data[index] != (uint8_t)' ') (index)++;
     if (index - start_index > MAX_SIZE_TARGET) return -1;
-    memcpy(target, raw_data + start_index, index - start_index);
+    memcpy(header->target, raw_data + start_index, index - start_index);
     (index)++;
     start_index = index;
     while (raw_data[index] != (uint8_t)'\r' && raw_data[index + 1] != (uint8_t)'\n') (index)++;
     if (index - start_index > MAX_SIZE_VERSION) return -1;
-    memcpy(version, raw_data + start_index, index - start_index);
+    memcpy(header->version, raw_data + start_index, index - start_index);
     index += 2;
     return (int)index;
 }
@@ -68,9 +84,9 @@ static int parse_fields(hashtable* fields, const char* raw_data) {
     return (int)index + 2;
 }
 
-static size_t parse_message_body(uint8_t* body, const hashtable* fields, const char* raw_data) {
-    uint8_t* raw_transfer_encoding = ht_get(fields, "Transfer-Encoding");
-    uint8_t* content_length = ht_get(fields, "Content-Length");
+static uint16_t parse_message_body(message* data, const char* raw_data) {
+    uint8_t* raw_transfer_encoding = ht_get(data->fields, "Transfer-Encoding");
+    uint8_t* content_length = ht_get(data->fields, "Content-Length");
 
     if (raw_transfer_encoding != NULL && content_length != NULL) {
         printf("Request smuggling detected.");
@@ -81,25 +97,31 @@ static size_t parse_message_body(uint8_t* body, const hashtable* fields, const c
         transfer_encoding* encodings = calloc(8, sizeof(transfer_encoding));
         size_t encoding_length = get_encodings(raw_transfer_encoding, encodings);
         if (encodings[encoding_length - 1] != CHUNKED) {
-            // Return a 400 Bad Request error
-            printf("400: Bad request.\n");
-            exit(-1);
+            fprintf(stderr, "400: Bad request.\n");
+            return 400;
         }
-        return decode_body(body, encodings, encoding_length, raw_data);
+        data->body_length = decode_body(data->body, encodings, encoding_length, raw_data);
     }
 
     if (content_length != NULL) {
         char* endptr;
-        size_t length = (size_t)strtol((char*)content_length, &endptr, 10);
-        body = calloc(length, sizeof(uint8_t));
-        if (body == NULL) length = 0;
-        for (size_t i = 0; i < length; i++) {
-            body[i] = raw_data[i];
+        const size_t length = (size_t)strtol((char*)content_length, &endptr, 10);
+        data->body = calloc(length, sizeof(uint8_t));
+        if (data->body == NULL) {
+            fprintf(stderr, "Failed to allocate memory for body.\n");
         }
-        return length;
+        if (length > 0) {
+            while (raw_data[0] == '\n' || raw_data[0] == '\r' || raw_data[0] == ' ') {
+                raw_data++;
+            }
+            for (size_t i = 0; i < length; i++) {
+                data->body[i] = (uint8_t)raw_data[i];
+            }
+        }
+        data->body_length = length;
     }
 
-    return 0;
+    return 200;
 }
 
 static size_t get_encodings(uint8_t* data, transfer_encoding* encodings) {
@@ -124,7 +146,7 @@ static size_t get_encodings(uint8_t* data, transfer_encoding* encodings) {
             encodings[index] = X_GZIP;
         } else {
             printf("Unknown encoding type.\n");
-            exit(-1);
+            return -1;
         }
         ptr = strtok(nullptr, ",");
         index++;
@@ -140,10 +162,25 @@ static size_t decode_body(uint8_t* body, const transfer_encoding* encodings, siz
                 return 0;
                 break;
             default:
-                printf("Unknown encoding type.\n");
-                exit(-1);
+                fprintf(stderr, "Unknown encoding type.\n");
                 break;
         }
     }
     return 0;
+}
+
+char* create_raw_http_response(const message* data) {
+    const response_header* header = data->header;
+    const auto raw_data = (char*)calloc(BUFFER, sizeof(char));
+    snprintf(raw_data, BUFFER, "%s %d %s\r\n", (char*)header->version, header->status, (char*)header->reason);
+    ht_iterator iterator = ht_iterator_init(data->fields);
+    while (ht_iterator_next(&iterator)) {
+        snprintf(raw_data, BUFFER, "%s: %s\r\n", iterator.key, (char *)iterator.value);
+    }
+    if (data->body_length > 0 && data->body != NULL) {
+        snprintf(raw_data, BUFFER, "\r\n");
+        snprintf(raw_data, BUFFER, "%s", (char*)data->body);
+    }
+
+    return raw_data;
 }
