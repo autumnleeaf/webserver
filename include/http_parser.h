@@ -19,11 +19,11 @@ typedef enum {
 
 message* parse_http_request(const char* raw_data);
 
-static int parse_header(request_header* header, const char* raw_data);
+static int parse_header(const request_header* header, const char* raw_data);
 
 static int parse_fields(hashtable* fields, const char* raw_data);
 
-static size_t parse_message_body(message* data, const char* raw_data);
+static uint16_t parse_message_body(message* data, const char* raw_data);
 
 static size_t get_encodings(uint8_t* data, transfer_encoding* encodings);
 
@@ -33,6 +33,6 @@ static size_t chunk_body(uint8_t* body, const char* raw_data);
 
 static void read_chunk_size(size_t* chunk_size);
 
-char* create_raw_http_response(message* data);
+char* create_raw_http_response(const message* data);
 
 #endif

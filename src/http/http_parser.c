@@ -7,6 +7,8 @@
 
 message* parse_http_request(const char* raw_data) {
     message* data = create_message(REQUEST);
+    message* response = create_message(RESPONSE);
+    response_header* header = response->header;
     if (data == NULL) {
         fprintf(stderr, "Request failed to initialize.\n");
         exit(1);
@@ -16,21 +18,35 @@ message* parse_http_request(const char* raw_data) {
     if (index <= 0) {
         free_message(data);
         fprintf(stderr, "Bad request.\n");
-        exit(1);
     }
 
     index += parse_fields(data->fields, raw_data + index);
     if (index <= 0) {
         free_message(data);
         fprintf(stderr, "Bad request.\n");
-        exit(1);
     }
 
-    data->body_length = parse_message_body(data, raw_data + index);
-    return data;
+    memcpy(header->version, "HTTP/1.1", 8);
+    header->status = parse_message_body(data, raw_data + index);
+    switch (header->status) {
+        case 200:
+            memcpy(header->reason, (uint8_t*)"OK", 2);
+            break;
+        case 204:
+            memcpy(header->reason, (uint8_t*)"No Content", 10);
+            break;
+        case 400:
+            memcpy(header->reason, (uint8_t*)"Bad Request", 13);
+            break;
+        default:
+            fprintf(stderr, "Invalid response type: %d\n", header->status);
+    }
+
+    free_message(data);
+    return response;
 }
 
-static int parse_header(request_header* header, const char* raw_data) {
+static int parse_header(const request_header* header, const char* raw_data) {
     size_t index = 0;
     size_t start_index = index;
     while (raw_data[index] != (uint8_t)' ') (index)++;
@@ -68,7 +84,7 @@ static int parse_fields(hashtable* fields, const char* raw_data) {
     return (int)index + 2;
 }
 
-static size_t parse_message_body(message* data, const char* raw_data) {
+static uint16_t parse_message_body(message* data, const char* raw_data) {
     uint8_t* raw_transfer_encoding = ht_get(data->fields, "Transfer-Encoding");
     uint8_t* content_length = ht_get(data->fields, "Content-Length");
 
@@ -81,16 +97,15 @@ static size_t parse_message_body(message* data, const char* raw_data) {
         transfer_encoding* encodings = calloc(8, sizeof(transfer_encoding));
         size_t encoding_length = get_encodings(raw_transfer_encoding, encodings);
         if (encodings[encoding_length - 1] != CHUNKED) {
-            // Return a 400 Bad Request error
             fprintf(stderr, "400: Bad request.\n");
-            exit(-1);
+            return 400;
         }
-        return decode_body(data->body, encodings, encoding_length, raw_data);
+        data->body_length = decode_body(data->body, encodings, encoding_length, raw_data);
     }
 
     if (content_length != NULL) {
         char* endptr;
-        size_t length = (size_t)strtol((char*)content_length, &endptr, 10);
+        const size_t length = (size_t)strtol((char*)content_length, &endptr, 10);
         data->body = calloc(length, sizeof(uint8_t));
         if (data->body == NULL) {
             fprintf(stderr, "Failed to allocate memory for body.\n");
@@ -103,10 +118,10 @@ static size_t parse_message_body(message* data, const char* raw_data) {
                 data->body[i] = (uint8_t)raw_data[i];
             }
         }
-        return length;
+        data->body_length = length;
     }
 
-    return 0;
+    return 200;
 }
 
 static size_t get_encodings(uint8_t* data, transfer_encoding* encodings) {
@@ -131,7 +146,7 @@ static size_t get_encodings(uint8_t* data, transfer_encoding* encodings) {
             encodings[index] = X_GZIP;
         } else {
             printf("Unknown encoding type.\n");
-            exit(-1);
+            return -1;
         }
         ptr = strtok(nullptr, ",");
         index++;
@@ -147,17 +162,16 @@ static size_t decode_body(uint8_t* body, const transfer_encoding* encodings, siz
                 return 0;
                 break;
             default:
-                printf("Unknown encoding type.\n");
-                exit(-1);
+                fprintf(stderr, "Unknown encoding type.\n");
                 break;
         }
     }
     return 0;
 }
 
-char* create_raw_http_response(message* data) {
-    response_header* header = data->header;
-    char* raw_data = (char*)calloc(BUFFER, sizeof(char));
+char* create_raw_http_response(const message* data) {
+    const response_header* header = data->header;
+    const auto raw_data = (char*)calloc(BUFFER, sizeof(char));
     snprintf(raw_data, BUFFER, "%s %d %s\r\n", (char*)header->version, header->status, (char*)header->reason);
     ht_iterator iterator = ht_iterator_init(data->fields);
     while (ht_iterator_next(&iterator)) {

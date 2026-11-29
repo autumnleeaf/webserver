@@ -101,35 +101,11 @@ static void handle_request(const int new_fd) {
         fprintf(stderr, "Receive Error: %s\n", strerror(errno));
         exit(1);
     }
-    message* data = parse_http_request(raw_message);
-
-    const request_header* header = (request_header*)data->header;
-    printf("method: %s\n", (char*)header->method);
-    printf("target: %s\n", (char*)header->target);
-    printf("version: %s\n", (char*)header->version);
-
-    ht_iterator iterator = ht_iterator_init(data->fields);
-    while (ht_iterator_next(&iterator)) {
-        printf("key: %s, value: %s\n", iterator.key, (char *)iterator.value);
-    }
-
-    printf("\n");
-
-    if (data->body_length > 0) {
-        printf("body length: %d\n", (int)data->body_length);
-        printf("body: %s\n", (char*)data->body);
-    }
-
-    message* response = create_message(RESPONSE);
-    response_header* res_header = response->header;
-    memcpy(res_header->version, (uint8_t*)"HTTP/1.1", 8);
-    res_header->status = 200;
-    memcpy(res_header->reason, (uint8_t*)"OK", 2);
-
+    message* response = parse_http_request(raw_message);
+    
     const char* raw_response = create_raw_http_response(response);
 
     send(new_fd, raw_response, strlen(raw_response), 0);
 
-    free_message(data);
     free_message(response);
 }
