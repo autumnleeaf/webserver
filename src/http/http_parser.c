@@ -5,47 +5,47 @@
 #include <stdlib.h>
 #include <string.h>
 
-request* parse_http_request(const char* raw_data) {
-    request* req = create_request();
-    if (req == NULL) {
+message* parse_http_request(const char* raw_data) {
+    message* data = create_message(REQUEST);
+    if (data == NULL) {
         fprintf(stderr, "Request failed to initialize.\n");
         exit(1);
     }
 
-    int index = parse_start_line(req->method, req->target, req->version, raw_data);
+    int index = parse_header(data->header, raw_data);
     if (index <= 0) {
-        free_request(req);
+        free_message(data, REQUEST);
         fprintf(stderr, "Bad request.\n");
         exit(1);
     }
 
-    index += parse_fields(req->fields, raw_data + index);
+    index += parse_fields(data->fields, raw_data + index);
     if (index <= 0) {
-        free_request(req);
+        free_message(data, REQUEST);
         fprintf(stderr, "Bad request.\n");
         exit(1);
     }
 
-    req->body_length = parse_message_body(req, raw_data + index);
-    return req;
+    data->body_length = parse_message_body(data, raw_data + index);
+    return data;
 }
 
-static int parse_start_line(uint8_t* method, uint8_t* target, uint8_t* version, const char* raw_data) {
+static int parse_header(request_header* header, const char* raw_data) {
     size_t index = 0;
     size_t start_index = index;
     while (raw_data[index] != (uint8_t)' ') (index)++;
     if (index - start_index > MAX_SIZE_METHOD) return -1;
-    memcpy(method, raw_data + start_index, index - start_index);
+    memcpy(header->method, raw_data + start_index, index - start_index);
     (index)++;
     start_index = index;
     while (raw_data[index] != (uint8_t)' ') (index)++;
     if (index - start_index > MAX_SIZE_TARGET) return -1;
-    memcpy(target, raw_data + start_index, index - start_index);
+    memcpy(header->target, raw_data + start_index, index - start_index);
     (index)++;
     start_index = index;
     while (raw_data[index] != (uint8_t)'\r' && raw_data[index + 1] != (uint8_t)'\n') (index)++;
     if (index - start_index > MAX_SIZE_VERSION) return -1;
-    memcpy(version, raw_data + start_index, index - start_index);
+    memcpy(header->version, raw_data + start_index, index - start_index);
     index += 2;
     return (int)index;
 }
@@ -68,9 +68,9 @@ static int parse_fields(hashtable* fields, const char* raw_data) {
     return (int)index + 2;
 }
 
-static size_t parse_message_body(request* req, const char* raw_data) {
-    uint8_t* raw_transfer_encoding = ht_get(req->fields, "Transfer-Encoding");
-    uint8_t* content_length = ht_get(req->fields, "Content-Length");
+static size_t parse_message_body(message* data, const char* raw_data) {
+    uint8_t* raw_transfer_encoding = ht_get(data->fields, "Transfer-Encoding");
+    uint8_t* content_length = ht_get(data->fields, "Content-Length");
 
     if (raw_transfer_encoding != NULL && content_length != NULL) {
         printf("Request smuggling detected.");
@@ -85,14 +85,14 @@ static size_t parse_message_body(request* req, const char* raw_data) {
             fprintf(stderr, "400: Bad request.\n");
             exit(-1);
         }
-        return decode_body(req->body, encodings, encoding_length, raw_data);
+        return decode_body(data->body, encodings, encoding_length, raw_data);
     }
 
     if (content_length != NULL) {
         char* endptr;
         size_t length = (size_t)strtol((char*)content_length, &endptr, 10);
-        req->body = calloc(length, sizeof(uint8_t));
-        if (req->body == NULL) {
+        data->body = calloc(length, sizeof(uint8_t));
+        if (data->body == NULL) {
             fprintf(stderr, "Failed to allocate memory for body.\n");
         }
         if (length > 0) {
@@ -100,7 +100,7 @@ static size_t parse_message_body(request* req, const char* raw_data) {
                 raw_data++;
             }
             for (size_t i = 0; i < length; i++) {
-                req->body[i] = (uint8_t)raw_data[i];
+                data->body[i] = (uint8_t)raw_data[i];
             }
         }
         return length;

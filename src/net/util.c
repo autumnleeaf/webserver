@@ -5,82 +5,129 @@
 #include <stdlib.h>
 #include <string.h>
 
-request* create_request() {
-    request* req = malloc(sizeof(request));
-    if (req == NULL) return nullptr;
+message* create_message(message_type type) {
+    message* retval = malloc(sizeof(message));
+    if (retval == NULL) return nullptr;
 
-    req->method = calloc(MAX_SIZE_METHOD, sizeof(uint8_t));
-    if (req->method == NULL) {
-        free(req);
+    switch(type) {
+        case REQUEST:
+            retval->header = create_request_header();
+            break;
+        case RESPONSE:
+            retval->header = create_response_header();
+            break;
+        default:
+            free(retval);
+            fprintf(stderr, "Unknown message type.\n");
+            return nullptr;
+    }
+
+    if (retval->header == NULL) {
+        free(retval);
+        fprintf(stderr, "Header failed to allocate.\n");
+        return nullptr;
+    }
+
+    retval->fields = create_hashtable();
+    if (retval->fields == NULL) {
+        switch(type) {
+            case REQUEST:
+                free_request_header(retval->header);
+                break;
+            case RESPONSE:
+                free_response_header(retval->header);
+                break;
+            default:
+                fprintf(stderr, "Unknown message type.\n");
+        }
+        free(retval);
+        fprintf(stderr, "Fields failed to allocate.\n");
+        return nullptr;
+    }
+
+    retval->body = nullptr;
+
+    return retval;
+}
+
+request_header* create_request_header() {
+    request_header* retval = malloc(sizeof(request_header));
+
+    retval->method = calloc(MAX_SIZE_METHOD, sizeof(uint8_t));
+    if (retval->method == NULL) {
+        free(retval);
         fprintf(stderr, "Method failed to allocate.\n");
         return nullptr;
     }
 
-    req->target = calloc(MAX_SIZE_TARGET, sizeof(uint8_t));
-    if (req->target == NULL) {
-        free(req->method);
-        free(req);
+    retval->target = calloc(MAX_SIZE_TARGET, sizeof(uint8_t));
+    if (retval->target == NULL) {
+        free(retval->method);
+        free(retval);
         fprintf(stderr, "Target failed to allocate.\n");
         return nullptr;
     }
 
-    req->version = calloc(MAX_SIZE_VERSION, sizeof(uint8_t));
-    if (req->version == NULL) {
-        free(req->method);
-        free(req->target);
-        free(req);
+    retval->version = calloc(MAX_SIZE_VERSION, sizeof(uint8_t));
+    if (retval->version == NULL) {
+        free(retval->method);
+        free(retval->target);
+        free(retval);
         fprintf(stderr,"Version failed to allocate.\n");
         return nullptr;
     }
 
-    req->fields = create_hashtable();
-    if (req->fields == NULL) {
-        free(req->method);
-        free(req->target);
-        free(req->version);
-        free(req);
-        fprintf(stderr, "Hash table failed to allocate.\n");
-        return nullptr;
-    }
-
-    req->body = nullptr;
-
-    return req;
+    return retval;
 }
 
-response* create_response() {
-    response* res = malloc(sizeof(response));
-    if (res == NULL) return nullptr;
+response_header* create_response_header() {
+    response_header* retval = malloc(sizeof(response_header));
+    if (retval == NULL) return nullptr;
 
-    res->version = calloc(MAX_SIZE_VERSION, sizeof(uint8_t));
-    if (res->version == NULL) {
-        free(res);
+    retval->version = calloc(MAX_SIZE_VERSION, sizeof(uint8_t));
+    if (retval->version == NULL) {
+        free(retval);
         fprintf(stderr, "Version failed to allocate.\n");
         return nullptr;
     }
 
-    res->reason = calloc(MAX_SIZE_REASON, sizeof(uint8_t));
-    if (res->reason == NULL) {
-        free(res->reason);
-        free(res);
+    retval->reason = calloc(MAX_SIZE_REASON, sizeof(uint8_t));
+    if (retval->reason == NULL) {
+        free(retval->reason);
+        free(retval);
         fprintf(stderr, "Reason failed to allocate.\n");
         return nullptr;
     }
 
-    return res;
+    return retval;
 }
 
-void free_request(request* req) {
-    free(req->method);
-    free(req->target);
-    free(req->version);
-    free_hashtable(req->fields);
-    if (req->body != NULL) free(req->body);
-    free(req);
+void free_message(message* msg, message_type type) {
+    switch (type) {
+        case REQUEST:
+            free_request_header(msg->header);
+            break;
+        case RESPONSE:
+            free_response_header(msg->header);
+            break;
+        default:
+            fprintf(stderr, "Unknown message type.\n");
+            break;
+    }
+    free_hashtable(msg->fields);
+    if (msg->body != NULL) free(msg->body);
+    free(msg);
 }
 
-void free_response(response* res) {
-    free(res->version);
-    free(res->reason);
-    free(res);
+void free_request_header(request_header* header) {
+    free(header->method);
+    free(header->target);
+    free(header->version);
+    free(header);
+}
+
+void free_response_header(response_header* header) {
+    free(header->version);
+    free(header->reason);
+    free(header);
 }

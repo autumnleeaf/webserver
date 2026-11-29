@@ -17,13 +17,13 @@ typedef enum {
     X_GZIP
 } transfer_encoding;
 
-request* parse_http_request(const char* raw_data);
+message* parse_http_request(const char* raw_data);
 
-static int parse_start_line(uint8_t* method, uint8_t* target, uint8_t* version, const char* raw_data);
+static int parse_header(request_header* header, const char* raw_data);
 
 static int parse_fields(hashtable* fields, const char* raw_data);
 
-static size_t parse_message_body(request* req, const char* raw_data);
+static size_t parse_message_body(message* data, const char* raw_data);
 
 static size_t get_encodings(uint8_t* data, transfer_encoding* encodings);
 

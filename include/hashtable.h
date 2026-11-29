@@ -1,7 +1,3 @@
-//
-// Created by autumn on 11/10/26.
-//
-
 #ifndef WEBSERVER_HASHTABLE_H
 #define WEBSERVER_HASHTABLE_H
 #include <stddef.h>
