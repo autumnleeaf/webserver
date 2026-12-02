@@ -148,7 +148,7 @@ static size_t get_encodings(uint8_t* data, transfer_encoding* encodings) {
             printf("Unknown encoding type.\n");
             return -1;
         }
-        ptr = strtok(nullptr, ",");
+        ptr = strtok(NULL, ",");
         index++;
     }
     return index;
@@ -171,7 +171,7 @@ static size_t decode_body(uint8_t* body, const transfer_encoding* encodings, siz
 
 char* create_raw_http_response(const message* data) {
     const response_header* header = data->header;
-    const auto raw_data = (char*)calloc(BUFFER, sizeof(char));
+    char* raw_data = (char*)calloc(BUFFER, sizeof(char));
     snprintf(raw_data, BUFFER, "%s %d %s\r\n", (char*)header->version, header->status, (char*)header->reason);
     ht_iterator iterator = ht_iterator_init(data->fields);
     while (ht_iterator_next(&iterator)) {

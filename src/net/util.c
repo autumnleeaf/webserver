@@ -7,7 +7,7 @@
 
 message* create_message(const message_type type) {
     message* retval = malloc(sizeof(message));
-    if (retval == NULL) return nullptr;
+    if (retval == NULL) return NULL;
 
     retval->type = type;
 
@@ -21,13 +21,13 @@ message* create_message(const message_type type) {
         default:
             free(retval);
             fprintf(stderr, "Unknown message type.\n");
-            return nullptr;
+            return NULL;
     }
 
     if (retval->header == NULL) {
         free(retval);
         fprintf(stderr, "Header failed to allocate.\n");
-        return nullptr;
+        return NULL;
     }
 
     retval->fields = create_hashtable();
@@ -44,10 +44,10 @@ message* create_message(const message_type type) {
         }
         free(retval);
         fprintf(stderr, "Fields failed to allocate.\n");
-        return nullptr;
+        return NULL;
     }
 
-    retval->body = nullptr;
+    retval->body = NULL;
 
     return retval;
 }
@@ -59,7 +59,7 @@ request_header* create_request_header() {
     if (retval->method == NULL) {
         free(retval);
         fprintf(stderr, "Method failed to allocate.\n");
-        return nullptr;
+        return NULL;
     }
 
     retval->target = calloc(MAX_SIZE_TARGET, sizeof(uint8_t));
@@ -67,7 +67,7 @@ request_header* create_request_header() {
         free(retval->method);
         free(retval);
         fprintf(stderr, "Target failed to allocate.\n");
-        return nullptr;
+        return NULL;
     }
 
     retval->version = calloc(MAX_SIZE_VERSION, sizeof(uint8_t));
@@ -76,7 +76,7 @@ request_header* create_request_header() {
         free(retval->target);
         free(retval);
         fprintf(stderr,"Version failed to allocate.\n");
-        return nullptr;
+        return NULL;
     }
 
     return retval;
@@ -84,13 +84,13 @@ request_header* create_request_header() {
 
 response_header* create_response_header() {
     response_header* retval = malloc(sizeof(response_header));
-    if (retval == NULL) return nullptr;
+    if (retval == NULL) return NULL;
 
     retval->version = calloc(MAX_SIZE_VERSION, sizeof(uint8_t));
     if (retval->version == NULL) {
         free(retval);
         fprintf(stderr, "Version failed to allocate.\n");
-        return nullptr;
+        return NULL;
     }
 
     retval->reason = calloc(MAX_SIZE_REASON, sizeof(uint8_t));
@@ -98,7 +98,7 @@ response_header* create_response_header() {
         free(retval->reason);
         free(retval);
         fprintf(stderr, "Reason failed to allocate.\n");
-        return nullptr;
+        return NULL;
     }
 
     return retval;
