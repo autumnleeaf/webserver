@@ -31,6 +31,12 @@ message* parse_http_request(const char* raw_data) {
     switch (header->status) {
         case 200:
             memcpy(header->reason, (uint8_t*)"OK", 2);
+            ht_set(response->fields, strdup("Content-Type"), strdup("text/plain"));
+            ht_set(response->fields, strdup("Content-Length"), strdup("47"));
+            response->body = calloc(47, sizeof(uint8_t));
+            const char* body = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>Hello</title></head><body><h1>Hello World!</h1></body></html>";
+            response->body = (uint8_t*)strdup(body);
+            response->body_length = strlen(body);
             break;
         case 204:
             memcpy(header->reason, (uint8_t*)"No Content", 10);
@@ -89,8 +95,8 @@ static uint16_t parse_message_body(message* data, const char* raw_data) {
     uint8_t* content_length = ht_get(data->fields, "Content-Length");
 
     if (raw_transfer_encoding != NULL && content_length != NULL) {
-        printf("Request smuggling detected.");
-        exit(-1);
+        fprintf(stderr, "Request smuggling detected.");
+        return 400;
     }
 
     if (raw_transfer_encoding != NULL) {
@@ -145,7 +151,7 @@ static size_t get_encodings(uint8_t* data, transfer_encoding* encodings) {
         } else if (strcmp(ptr, "x-gzip") == 0) {
             encodings[index] = X_GZIP;
         } else {
-            printf("Unknown encoding type.\n");
+            fprintf(stderr, "Unknown encoding type.\n");
             return -1;
         }
         ptr = strtok(NULL, ",");
@@ -173,13 +179,16 @@ char* create_raw_http_response(const message* data) {
     const response_header* header = data->header;
     char* raw_data = (char*)calloc(BUFFER, sizeof(char));
     snprintf(raw_data, BUFFER, "%s %d %s\r\n", (char*)header->version, header->status, (char*)header->reason);
+    size_t length = strlen(raw_data);
     ht_iterator iterator = ht_iterator_init(data->fields);
     while (ht_iterator_next(&iterator)) {
-        snprintf(raw_data, BUFFER, "%s: %s\r\n", iterator.key, (char *)iterator.value);
+        length = strlen(raw_data);
     }
     if (data->body_length > 0 && data->body != NULL) {
-        snprintf(raw_data, BUFFER, "\r\n");
-        snprintf(raw_data, BUFFER, "%s", (char*)data->body);
+        snprintf(raw_data + length, BUFFER - length, "\r\n");
+        length = strlen(raw_data);
+        snprintf(raw_data + length, BUFFER - length, "%s", (char*)data->body);
+        length = strlen(raw_data);
     }
 
     return raw_data;
