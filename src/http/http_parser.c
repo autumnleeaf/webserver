@@ -1,5 +1,6 @@
 #include "http_parser.h"
 #include "definitions.h"
+#include "router.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,21 +29,23 @@ message* parse_http_request(const char* raw_data) {
 
     memcpy(header->version, "HTTP/1.1", 8);
     header->status = parse_message_body(data, raw_data + index);
+    if (header->status == 200) {
+        header->status = router(data, response);
+    }
     switch (header->status) {
         case 200:
-            memcpy(header->reason, (uint8_t*)"OK", 2);
+            header->reason = (uint8_t*)strdup("OK");
             ht_set(response->fields, strdup("Content-Type"), strdup("text/plain"));
             ht_set(response->fields, strdup("Content-Length"), strdup("47"));
-            response->body = calloc(47, sizeof(uint8_t));
-            const char* body = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>Hello</title></head><body><h1>Hello World!</h1></body></html>";
-            response->body = (uint8_t*)strdup(body);
-            response->body_length = strlen(body);
             break;
         case 204:
-            memcpy(header->reason, (uint8_t*)"No Content", 10);
+            header->reason = (uint8_t*)strdup("No Content");
             break;
         case 400:
-            memcpy(header->reason, (uint8_t*)"Bad Request", 13);
+            header->reason = (uint8_t*)strdup("Bad Request");
+            break;
+        case 404:
+            header->reason = (uint8_t*)strdup("Not Found");
             break;
         default:
             fprintf(stderr, "Invalid response type: %d\n", header->status);
