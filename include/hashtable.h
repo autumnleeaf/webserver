@@ -2,6 +2,7 @@
 #define WEBSERVER_HASHTABLE_H
 #include <stddef.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 typedef struct {
     char* key;

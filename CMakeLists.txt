@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 4.3)
 project(webserver C)
 
-set(CMAKE_C_STANDARD 23)
+set(CMAKE_C_STANDARD 99)
 
 include_directories(include)
 
@@ -14,4 +14,6 @@ add_executable(webserver src/main.c
         include/http_parser.h
         include/definitions.h
         src/net/listener.c
-        include/listener.h)
+        include/listener.h
+        src/http/router.c
+        include/router.h)

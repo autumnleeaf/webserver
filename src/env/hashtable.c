@@ -7,7 +7,7 @@
 
 hashtable* create_hashtable() {
     hashtable* table = malloc(sizeof(hashtable));
-    if (table == NULL) return nullptr;
+    if (table == NULL) return NULL;
 
     table->length = 0;
     table->capacity = INITIAL_CAPACITY;
@@ -15,7 +15,7 @@ hashtable* create_hashtable() {
     table->fields = calloc(table->capacity, sizeof(hash_field));
     if (table->fields == NULL) {
         free(table);
-        return nullptr;
+        return NULL;
     }
 
     return table;
@@ -53,7 +53,7 @@ void* ht_get(const hashtable* table, const char* key) {
         }
     }
 
-    return nullptr;
+    return NULL;
 }
 
 static const char* ht_set_entry(hash_field* fields, size_t capacity, const char* key, void* value, size_t* plength) {
@@ -75,7 +75,7 @@ static const char* ht_set_entry(hash_field* fields, size_t capacity, const char*
     if (plength != NULL) {
         key = strdup(key);
         if (key == NULL) {
-            return nullptr;
+            return NULL;
         }
         (*plength)++;
     }
@@ -97,7 +97,7 @@ static bool ht_resize(hashtable* table, size_t capacity) {
     for (size_t i = 0; i < table->capacity; i++) {
         hash_field field = table->fields[i];
         if (field.key != NULL) {
-            ht_set_entry(new_fields, capacity, field.key, field.value, nullptr);
+            ht_set_entry(new_fields, capacity, field.key, field.value, NULL);
         }
     }
 
@@ -110,12 +110,12 @@ static bool ht_resize(hashtable* table, size_t capacity) {
 const char* ht_set(hashtable* table, const char* key, void* value) {
     assert(value != NULL);
     if (value == NULL) {
-        return nullptr;
+        return NULL;
     }
 
     if (table->length >= table->capacity / 2) {
         if (!ht_resize(table, table->capacity * 2)) {
-            return nullptr;
+            return NULL;
         }
     }
 

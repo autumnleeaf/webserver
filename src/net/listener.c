@@ -74,7 +74,7 @@ static int get_bound_sockfd(struct addrinfo* serv_info) {
 static void wait_for_requests(const int sockfd) {
     struct sockaddr_storage their_addr;
     socklen_t addr_size;
-    int new_fd = 0;
+    int client = 0;
 
     if (listen(sockfd, BACKLOG) == -1) {
         fprintf(stderr, "Listen Error: %s\n", strerror(errno));
@@ -83,29 +83,29 @@ static void wait_for_requests(const int sockfd) {
 
     while (true) {
         addr_size = sizeof(their_addr);
-        new_fd = accept(sockfd, (struct sockaddr*)&their_addr, &addr_size);
-        if (new_fd == -1) {
+        client = accept(sockfd, (struct sockaddr*)&their_addr, &addr_size);
+        if (client == -1) {
             fprintf(stderr, "Accept Error: %s\n", strerror(errno));
             continue;
         }
 
-        handle_request(new_fd);
-        close(new_fd);
+        handle_request(client);
+        close(client);
     }
 }
 
-static void handle_request(const int new_fd) {
+static void handle_request(const int client) {
     char raw_message[BUFFER];
-    const ssize_t bytes_read = recv(new_fd, &raw_message, sizeof(raw_message), 0);
+    const ssize_t bytes_read = recv(client, &raw_message, sizeof(raw_message), 0);
     if (bytes_read == -1) {
         fprintf(stderr, "Receive Error: %s\n", strerror(errno));
         exit(1);
     }
     message* response = parse_http_request(raw_message);
-    
+
     const char* raw_response = create_raw_http_response(response);
 
-    send(new_fd, raw_response, strlen(raw_response), 0);
+    send(client, raw_response, strlen(raw_response), 0);
 
     free_message(response);
 }
