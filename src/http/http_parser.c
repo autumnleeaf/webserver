@@ -33,6 +33,37 @@ message* parse_http_request(const char* raw_data) {
         header->status = router(data, response);
     }
     switch (header->status) {
+        // Informational Responses
+        case 100:
+            if (response->body != NULL) {
+                free(response->body);
+                response->body_length = 0;
+            }
+            header->reason = (uint8_t*)strdup("Continue");
+            break;
+        case 101:
+            if (response->body != NULL) {
+                free(response->body);
+                response->body_length = 0;
+            }
+            header->reason = (uint8_t*)strdup("Switching Protocols");
+            break;
+        case 102:
+            if (response->body != NULL) {
+                free(response->body);
+                response->body_length = 0;
+            }
+            header->reason = (uint8_t*)strdup("Processing");
+            break;
+        case 103:
+            if (response->body != NULL) {
+                free(response->body);
+                response->body_length = 0;
+            }
+            header->reason = (uint8_t*)strdup("Early Hints");
+            break;
+
+        // Success
         case 200:
             header->reason = (uint8_t*)strdup("OK");
             ht_set(response->fields, strdup("Content-Type"), strdup("text/plain"));
@@ -40,12 +71,41 @@ message* parse_http_request(const char* raw_data) {
             break;
         case 204:
             header->reason = (uint8_t*)strdup("No Content");
+            if (response->body != NULL) {
+                free(response->body);
+                response->body_length = 0;
+            }
             break;
+
+        // Redirection
+        case 304:
+            header->reason = (uint8_t*)strdup("Not Modified");
+            if (response->body != NULL) {
+                free(response->body);
+                response->body_length = 0;
+            }
+            break;
+
+        // Client Error
         case 400:
             header->reason = (uint8_t*)strdup("Bad Request");
             break;
+        case 401:
+            header->reason = (uint8_t*)strdup("Unauthorized");
+            break;
+        case 402:
+            header->reason = (uint8_t*)strdup("Payment Required");
+            break;
+        case 403:
+            header->reason = (uint8_t*)strdup("Forbidden");
+            break;
         case 404:
             header->reason = (uint8_t*)strdup("Not Found");
+            break;
+
+        // Server error
+        case 500:
+            header->reason = (uint8_t*)strdup("Internal Server Error");
             break;
         default:
             fprintf(stderr, "Invalid response type: %d\n", header->status);
@@ -187,9 +247,9 @@ char* create_raw_http_response(const message* data) {
     while (ht_iterator_next(&iterator)) {
         length = strlen(raw_data);
     }
+    snprintf(raw_data + length, BUFFER - length, "\r\n");
+    length = strlen(raw_data);
     if (data->body_length > 0 && data->body != NULL) {
-        snprintf(raw_data + length, BUFFER - length, "\r\n");
-        length = strlen(raw_data);
         snprintf(raw_data + length, BUFFER - length, "%s", (char*)data->body);
         length = strlen(raw_data);
     }
